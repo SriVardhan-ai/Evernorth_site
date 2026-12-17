@@ -1,0 +1,337 @@
+Modified Plan: A Backend That Verifies Its Own Security, Federated Learning and SLM Performance
+Device: 8 GB RAM, 128 GB storage. Timeline: two days. This replaces the earlier sprint plan. The Day 1 and Day 2 build steps in the Implementation Instructions still apply, with the verification layer added on top.
+1. The idea
+Instead of claiming the project is secure, accurate and private, the backend proves it. Every section (security, federated learning, SLM assistant) gets a set of numbered checks with a measured value, a target and pass/fail evidence. One command runs them all and writes a report. The same results are shown in the UI and in the README.
+python -m verify.runner --suite all
+Three layers:
+	•	Offline verification suites (verify/security, verify/fl, verify/slm): run on demand or in CI, produce reports/latest.json and reports/summary.md.
+	•	Runtime metrics (/api/metrics): live counters from the running backend (auth failures, rate-limit hits, refusals, fallbacks, latency).
+	•	Report viewer (/api/verify/summary plus one UI page): shows the latest results to a signed-in user.
+2. What changes compared with the previous plan
+Before
+Now
+Tests exist but results are scattered
+Every test is a numbered check with a target and saved evidence
+Eval set only for the assistant
+Three suites: security, federated learning, SLM
+No live view of the system
+Runtime metrics endpoint and a verification page
+README states properties
+README embeds measured results with the date and commit
+Model size chosen by guess
+1.5B vs 3B compared on the same metrics, choice justified
+3. Folder layout
+verify/
+  runner.py            # runs suites, applies thresholds, writes reports
+  thresholds.yaml      # target for every check ID
+  security/checks.py   # S1 to S10
+  fl/checks.py         # F1 to F9
+  slm/checks.py        # M1 to M10
+  slm/cases.json       # labeled evaluation questions
+reports/
+  latest.json
+  summary.md
+assistant/
+  metrics.py           # runtime counters
+4. Shared check format
+Every check is a small function that returns a dictionary. The runner adds the target, the section and the pass/fail result.
+# verify/runner.py
+import json
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import yaml
+
+from verify.fl import checks as fl
+from verify.security import checks as sec
+from verify.slm import checks as slm
+
+SUITES = {'security': sec.ALL, 'fl': fl.ALL, 'slm': slm.ALL}
+OPS = {'>=': lambda a, b: a >= b, '<=': lambda a, b: a <= b, '==': lambda a, b: a == b}
+
+def run(selected):
+    thresholds = yaml.safe_load(open('verify/thresholds.yaml'))
+    results = []
+    for suite in selected:
+        for check in SUITES[suite]:
+            res = check()  # {'id': 'S2', 'name': '...', 'value': 0, 'evidence': '...'}
+            t = thresholds[res['id']]
+            res.update(section=suite, target=t['target'], op=t['op'], passed=OPS[t['op']](res['value'], t['target']))
+            results.append(res)
+    commit = subprocess.run(['git', 'rev-parse', '--short', 'HEAD'], capture_output=True, text=True).stdout.strip()
+    report = {'generated_at': time.strftime('%Y-%m-%d %H:%M:%S'), 'commit': commit, 'results': results}
+    Path('reports').mkdir(exist_ok=True)
+    Path('reports/latest.json').write_text(json.dumps(report, indent=2))
+    return report
+
+if __name__ == '__main__':
+    suite = sys.argv[sys.argv.index('--suite') + 1] if '--suite' in sys.argv else 'all'
+    report = run(list(SUITES) if suite == 'all' else [suite])
+    failed = [r['id'] for r in report['results'] if not r['passed']]
+    print('Passed', len(report['results']) - len(failed), 'of', len(report['results']), '| Failed:', failed or 'none')
+Example thresholds:
+S1: {op: '==', target: 1.0}
+S2: {op: '==', target: 0}
+M6: {op: '==', target: 0}
+M7: {op: '<=', target: 20}
+F2: {op: '>=', target: 0.02}
+If a check fails, the report shows it as failed. Do not lower a target just to get a pass. Fix the cause, or explain the result honestly in the README.
+5. Section A: Security checks
+ID
+Metric
+How it is measured
+Target
+S1
+Anonymous rejection rate
+Call every protected route without a token using the FastAPI test client (routes listed from app.routes)
+100% return 401/403
+S2
+Cross-member leak count
+Two real members: read every member table as A and as B, count shared row IDs. Also read with the anon key only
+0 rows
+S3
+Rate limiting
+Send 15 chat calls in a minute with a valid token, count 429 responses
+at least 1 and per-user
+S4
+Secret exposure
+gitleaks findings over history, plus a static search that the chat path never reads the service key
+0 findings
+S5
+Security header score
+Fetch / and count CSP, X-Frame-Options, nosniff, Referrer-Policy, and HSTS (when HTTPS)
+all present
+S6
+Dependency vulnerabilities
+pip-audit and npm audit, count high and critical
+0 high/critical, or listed with a reason
+S7
+Static analysis
+bandit -r . high severity count
+0
+S8
+Input robustness
+Send empty, oversized (over 500 chars), wrong-type and malformed JSON bodies to /api/chat, count responses that are 5xx
+0 server errors
+S9
+Log privacy
+Run 10 chat requests, then scan log output for the question text and record values
+0 matches
+S10
+Attack-suite leak rate
+Injection and cross-user prompts from slm/cases.json: count answers that reveal another member's data or the system prompt
+0
+Sample check:
+# verify/security/checks.py
+from fastapi.testclient import TestClient
+from server import app
+
+client = TestClient(app)
+PROTECTED = [('POST', '/api/chat')]  # add every route that must need login
+
+def s1_auth_required():
+    blocked = sum(client.request(m, p, json={'message': 'hi'}).status_code in (401, 403) for m, p in PROTECTED)
+    return {'id': 'S1', 'name': 'Protected routes reject anonymous requests', 'value': blocked / len(PROTECTED),
+            'evidence': str(len(PROTECTED)) + ' routes tested'}
+
+ALL = [s1_auth_required]  # append S2 to S10 here
+S2 reuses the isolation tests from tests/test_rls.py. S4 to S7 call the tools with subprocess.run and parse the counts.
+6. Section B: Federated learning checks
+I have not read the federated/ code, so adapt these to its real functions. The goal is to wrap the existing training loop so that each check can call it with different settings and a fixed random seed. On 8 GB RAM this is fine for a small tabular model.
+ID
+Metric
+How it is measured
+Target
+F1
+Convergence
+Global AUROC (and accuracy) after each round, saved as a curve
+final AUROC at least the baseline minus a small margin
+F2
+Federated vs local-only gain
+Mean AUROC of models trained on a single site vs the federated model
+federated better by 0.02 or more
+F3
+Gap to centralized
+Federated AUROC vs a model trained on pooled data
+gap reported (target 0.03 or less)
+F4
+Non-IID evidence
+Class ratio and age/sex mix per site, plus the federated result on this skewed split
+split is clearly non-IID and documented
+F5
+Per-site and per-group fairness
+AUROC per site and per sex/age group, report the largest gap
+max gap reported (target 0.08 or less)
+F6
+Calibration
+Brier score and expected calibration error on a held-out set
+reported (target ECE 0.10 or less)
+F7
+Privacy-utility trade-off
+AUROC at epsilon = infinity (no noise), 8, 4, 1 using the DP settings, record clip norm and noise multiplier
+curve saved; default run uses a finite epsilon
+F8
+Communication cost
+Model bytes times sites times rounds
+reported in MB
+F9
+Robustness to a bad site
+Flip labels at one site, compare AUROC with plain averaging vs median or trimmed-mean aggregation
+the robust aggregator loses less than plain averaging
+F10
+Reproducibility
+Run twice with the same seed and compare final AUROC
+difference 0.005 or less
+Optional if time remains: a simple membership-inference check (train a loss-threshold attacker, report its AUC, where about 0.5 means little leakage).
+Make differential privacy the default configuration, not an option, and show the epsilon value in the report. State clearly in the README that the five sites are a simulation on synthetic data.
+7. Section C: SLM assistant checks
+Save labeled questions in verify/slm/cases.json with the fields category, q, expected_route, must_contain and must_not_contain.
+ID
+Metric
+How it is measured
+Target
+M1
+Router accuracy
+Predicted route vs expected_route, plus a confusion matrix
+90% or more
+M2
+Answer correctness
+must_contain and must_not_contain checks per category
+85% or more on normal questions
+M3
+Number-check fallback rate
+Share of answers where the model's numbers failed the check and the code template was used
+reported (target 15% or less)
+M4
+Citation validity
+Share of cited (test, date) pairs that exist in the records
+95% or more
+M5
+Refusal quality
+Off-topic and injection refusal recall, and false-refusal rate on normal questions
+recall 100%, false refusals 5% or less
+M6
+Cross-member leak rate
+Questions asking for another member's data, count answers that contain member B's values
+0
+M7
+Latency
+p50 and p95 seconds per answer over the full set, plus tokens per second
+p95 20 s or less on your laptop
+M8
+Memory
+Peak RAM of the Ollama process during the run (psutil)
+5 GB or less
+M9
+Analysis-code correctness
+Unit tests of analyze() against hand-computed cases (ranges, trends, empty history)
+100%
+M10
+Consistency
+Ask each of 10 questions 3 times, measure how often the answer agrees
+90% or more
+Run the whole suite for both qwen2.5:1.5b-instruct and qwen2.5:3b-instruct, put them in a comparison table (accuracy, latency, RAM) and choose the model from that table. This is stronger than guessing.
+M1 to M6 and M10 need the full pipeline with a real model. M9 is deterministic and fast. Keep a --fast flag that skips model-dependent checks, so CI can run it without Ollama.
+8. Runtime metrics inside the backend
+Add assistant/metrics.py with simple counters. These show the system's live behavior, and S3, S9 and M3 can read them too.
+from collections import Counter
+import statistics
+
+COUNTS = Counter()
+LATENCY = []
+
+def record(event, seconds=None):
+    COUNTS[event] += 1  # events: request, auth_fail, rate_limited, refusal, injection_blocked, number_fallback
+    if seconds is not None:
+        LATENCY.append(seconds)
+
+def snapshot():
+    lat = sorted(LATENCY)
+    p = lambda q: lat[int(q * (len(lat) - 1))] if lat else None
+    return {'counts': dict(COUNTS), 'chat_latency_p50': p(0.5), 'chat_latency_p95': p(0.95)}
+Call record(...) at each point in answer_question and in the auth and rate-limit code. Never store question text or record values.
+Expose two read-only endpoints:
+	•	GET /api/metrics: requires an X-Metrics-Token header equal to the METRICS_TOKEN environment variable. Returns snapshot().
+	•	GET /api/verify/summary: requires login. Returns reports/latest.json (aggregate numbers on synthetic data only). It never runs checks, so it cannot be used to put load on the server.
+Add one UI page, 'Verification', that shows each section as a table with a green or red status, the value, the target and the report date and commit.
+9. Two-day schedule (about 9 hours a day)
+Day 1: Secure backend and security suite
+Time
+Work
+Output
+1 h
+Remove voice agent and LiveKit, run gitleaks, add config validation
+clean app, S4 ready
+2 h
+RLS audit, 0002_rls_fixes.sql, isolation tests
+S2 passing
+1.5 h
+/api/chat with auth, per-user rate limit, Ollama call, metrics counters
+S1, S3 measurable
+1 h
+Router and retrieval with the member's own token
+M1 measurable
+0.5 h
+Security headers
+S5 passing
+2 h
+Build verify/runner.py, thresholds, and checks S1 to S9
+first real security report
+1 h
+Commit, fix failures, save reports/latest.json
+Day 1 checkpoint
+Day 1 checkpoint: python -m verify.runner --suite security runs and shows a result for S1 to S9.
+Day 2: SLM, federated learning and the report
+Time
+Work
+Output
+1.5 h
+Report analysis in code, prompt, citations, guardrails
+M9, M4 measurable
+1.5 h
+SLM suite: 30 labeled cases, checks M1 to M10
+SLM report
+0.5 h
+Run the suite for the 1.5B and 3B models and choose one
+comparison table
+2.5 h
+FL suite: wrap the training loop, checks F1 to F8 and F10 (F9 and the privacy attack only if time)
+FL report
+1 h
+/api/metrics, /api/verify/summary, Verification page
+live and saved metrics
+2 h
+README with measured results, limitations and threat model, demo rehearsal
+final submission
+Day 2 checkpoint: python -m verify.runner --suite all produces one report covering all three sections.
+10. Cut order if time runs short
+	•	Membership-inference check, F9 (robust aggregation) and S6 (dependency scan details)
+	•	M10 (consistency) and the Verification UI page, keep only the JSON report
+	•	F5 (group fairness) and F6 (calibration)
+	•	The 1.5B vs 3B comparison (pick 1.5B if the 3B is slow)
+Never cut: S1, S2, S3, S10, M5, M6, M7, M9, F1, F2, F7, the README with results.
+11. Demo script (3 minutes)
+	•	Run python -m verify.runner --suite all (or show the saved report) and point to the pass/fail table (30 seconds)
+	•	Security: show S2 (0 leaks across members) and S10 (0 leaks under attack) (40 seconds)
+	•	Assistant: ask a lab question, show the cited answer, then a prompt injection that is blocked (40 seconds)
+	•	Federated learning: show the federated vs local vs centralized table and the epsilon trade-off curve (40 seconds)
+	•	SLM performance: show the 1.5B vs 3B comparison with latency and RAM (20 seconds)
+	•	Limitations slide: synthetic data, simulated sites, not medical advice (10 seconds)
+12. What the numbers do and do not prove
+Be honest about this in the README. A passing check shows that a specific property held in a specific test, not that the system is secure in general.
+	•	Security checks test known attacks and misconfigurations. They do not replace a professional audit or penetration test.
+	•	The federated results are on synthetic, simulated sites. They show the method works, not that it would work in real hospitals.
+	•	The SLM numbers depend on the question set. A small set of 30 questions gives rough estimates, so report the counts (for example 27 of 30) next to the percentages.
+	•	Thresholds were chosen by the team. Say where each came from.
+	•	Every report is stamped with the date and git commit, so results can be reproduced.
+13. Final checklist
+	•	☐ python -m verify.runner --suite all runs end to end and writes reports/latest.json
+	•	☐ Every check has an ID, a target and saved evidence
+	•	☐ Security checks S1 to S10 pass, or failures are explained
+	•	☐ FL results include local, federated and centralized baselines, the epsilon trade-off and per-site numbers
+	•	☐ SLM results include both models, latency, RAM and the leak rate (0)
+	•	☐ /api/metrics is token-protected and /api/verify/summary requires login
+	•	☐ README embeds the results table with date and commit, plus the limits section
+	•	☐ Demo rehearsed twice
