@@ -524,3 +524,13 @@ tbody th{color:var(--muted);font-weight:500;width:160px}
 .fed-chart{margin:6px 0 4px}
 .fed-chart .muted{font-size:13.5px;margin:0 0 2px}
 .fed-chart .spark{width:100%;max-width:260px;height:auto}
+
+.verification { min-width:0 }
+.verification h2 { margin:1.8rem 0 .6rem }
+.verification table { width:100%; border-collapse:collapse; text-align:left }
+.verification :is(th,td) { padding:.85rem .55rem; border-bottom:1px solid #84979b55; white-space:nowrap; vertical-align:top }
+.verification summary { cursor:pointer; white-space:normal; min-width:10rem }
+.verification pre { max-width:36ch; white-space:pre-wrap; overflow-wrap:anywhere; font-size:.85rem }
+.verification strong { display:inline-block; background:#e6ebef; color:#374454; padding:.2rem .6rem; border-radius:1rem }
+.verification .true { background:#d4f5e6; color:#07573c }
+.verification .false { background:#ffe4df; color:#902c1b }

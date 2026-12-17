@@ -1,3 +1,5 @@
+import Verification from "./Verification.jsx";
+import { ShieldCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ChevronDown, FlaskConical, LayoutDashboard, LogOut, MessageSquare, Receipt, UserRound } from "lucide-react";
 import { useSite } from "../context.jsx";
@@ -15,6 +17,7 @@ const TABS = [
   ["claims", "Claims", Receipt, Claims],
   ["profile", "Health profile", UserRound, Profile],
   ["chat", "Chat", MessageSquare, ChatTab],
+  ["verification", "Verification", ShieldCheck, Verification],
 ];
 function UserMenu() {
   const { auth } = useSite();

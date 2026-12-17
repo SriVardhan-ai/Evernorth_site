@@ -26,7 +26,7 @@ def build_clients(rest: Rest, log=print) -> list[SiteClient]:
 
 
 def run_cycle(rest: Rest, rounds: int = 20, *, epochs: int = 2, lr: float = 0.2, batch: int = 32, l2: float = 0.02,
-              dp_clip: float = 2.0, dp_sigma: float = 0.0, delta: float = 1e-5, benchmark: bool = False, seed: int = 7,
+              dp_clip: float = 2.0, dp_sigma: float = 3.0, delta: float = 1e-5, benchmark: bool = False, seed: int = 7,
               warm_start: bool = True, log=print) -> dict:
     t0 = time.time()
     clients = build_clients(rest, log)
@@ -38,7 +38,7 @@ def run_cycle(rest: Rest, rounds: int = 20, *, epochs: int = 2, lr: float = 0.2,
         full = rest.select("fl_models", "version,weights,bias,round,dp", params={"version": f"eq.{prev[0]['version']}"})[0]
         params = np.array(list(full["weights"]) + [full["bias"]], dtype=float)
         done_rounds = int(full["round"])
-    rng = np.random.default_rng(seed)
+    rng = np.random.default_rng(None if dp_sigma else seed)
     history = []
     for r in range(1, rounds + 1):
         updates = [c.fit(params, epochs=epochs, lr=lr, batch=batch, l2=l2, seed=seed * 1000 + done_rounds + r) for c in clients]
@@ -86,7 +86,7 @@ def run_cycle(rest: Rest, rounds: int = 20, *, epochs: int = 2, lr: float = 0.2,
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--rounds", type=int, default=20)
-    ap.add_argument("--dp-sigma", type=float, default=0.0, help="noise multiplier; 0 turns differential privacy off")
+    ap.add_argument("--dp-sigma", type=float, default=3.0, help="noise multiplier; 0 turns differential privacy off")
     ap.add_argument("--dp-clip", type=float, default=2.0)
     ap.add_argument("--benchmark", action="store_true")
     ap.add_argument("--cold", action="store_true", help="ignore the previous model and start from zero")

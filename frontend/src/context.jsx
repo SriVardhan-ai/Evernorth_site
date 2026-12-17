@@ -15,12 +15,10 @@ export function SiteProvider({ children }) {
   // Never leave a member's assistant session running after they sign out.
   const wasIn = useRef(false);
   useEffect(() => {
-    if (wasIn.current && !auth.signedIn) assistant.disconnect();
-    wasIn.current = auth.signedIn;
-  }, [auth.signedIn]);
+    if (wasIn.current !== auth.user?.id) { assistant.disconnect(); setQueued(null); setOpen(false); }
+    wasIn.current = auth.user?.id;
+  }, [auth.user?.id]);
 
-  // Open the assistant and ask something. If no call is running yet, hold the question
-  // until the visitor picks chat or voice.
   const ask = useCallback(
     (question) => {
       setOpen(true);

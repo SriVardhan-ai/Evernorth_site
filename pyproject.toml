@@ -3,18 +3,30 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "evernorth-voice-agent"
+name = "evernorth-portal"
 version = "1.0.0"
-description = "Evernorth Health Services website with voice support agent"
+description = "Evernorth Health Services website with member chat"
 requires-python = ">=3.12"
 
 dependencies = [
-    # LiveKit & Voice
-    "livekit-agents>=1.0",
-    "livekit-plugins-deepgram",
-    "livekit-plugins-inworld",
-    "livekit-plugins-langchain",
 
+    # Website and member API
+    "fastapi",
+    "uvicorn[standard]",
+
+    # Federated learning + data
+    "numpy",
+    "httpx",
+    "psutil",
+
+    # Utilities
+    "python-dotenv",
+    "pydantic-settings",
+]
+
+[project.optional-dependencies]
+verify = ["bandit", "pip-audit"]
+legacy = [
     # LangChain & LLM
     "langchain",
     "langchain-groq",
@@ -27,19 +39,7 @@ dependencies = [
     # Document Processing
     "docling",
 
-    # Website + token server
-    "fastapi",
-    "uvicorn[standard]",
-    "livekit-api",
-
-    # Federated learning + data
-    "numpy",
-    "httpx",
-
-    # Utilities
-    "python-dotenv",
-    "pydantic-settings",
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["langchain_agent", "voice_agent", "common", "data_gen", "federated"]
+packages = ["langchain_agent", "assistant", "verify", "common", "data_gen", "federated"]

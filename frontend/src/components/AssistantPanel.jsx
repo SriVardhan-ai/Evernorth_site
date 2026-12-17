@@ -11,7 +11,7 @@ function statusText(a) {
   if (!a.agentReady) return "Assistant is joining…";
   if (a.agentState === "speaking") return "Speaking";
   if (a.agentState === "thinking" || a.awaiting) return "Thinking…";
-  return a.voiceOn ? "Listening" : "Ready to chat";
+  return "Ready to chat";
 }
 
 export default function AssistantPanel({ hideFab = false }) {

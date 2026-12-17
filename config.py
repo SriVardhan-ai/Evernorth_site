@@ -10,10 +10,6 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    # LiveKit Configuration
-    livekit_url: str
-    livekit_api_key: str
-    livekit_api_secret: str
 
     # LLM Configuration
     groq_api_key: str = ""
@@ -46,9 +42,5 @@ class Settings(BaseSettings):
 
 settings = Settings()
 
-# Set environment variables for LiveKit
-os.environ.setdefault("LIVEKIT_URL", settings.livekit_url)
-os.environ.setdefault("LIVEKIT_API_KEY", settings.livekit_api_key)
-os.environ.setdefault("LIVEKIT_API_SECRET", settings.livekit_api_secret)
 if settings.groq_api_key:
     os.environ.setdefault("GROQ_API_KEY", settings.groq_api_key)

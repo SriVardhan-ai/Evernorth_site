@@ -1,28 +1,30 @@
-"""Serves the website (React build) and the few server-side endpoints it needs.
-
-    GET /api/config   public Supabase URL + anon key, so the prebuilt site needs no rebuild to connect
-    GET /api/token    LiveKit token for the assistant. Signed-in members send their Supabase access token; the server
-                      checks it with Supabase and signs the LiveKit identity as that user id. Visitors get a "visitor-..." identity.
-
-Run:  uvicorn server:app --reload --port 8000     (the agent runs separately: python -m voice_agent.main dev)
-"""
+import base64
+import json
 import os
+import secrets
 import time
-import uuid
 from collections import defaultdict, deque
 from pathlib import Path
+from threading import Lock
 
 import httpx
 from dotenv import load_dotenv
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
-from livekit import api
+
+from assistant.chat import answer_question
+from assistant.metrics import record, snapshot
 
 load_dotenv()
 
 DIST = Path(__file__).parent / "frontend" / "dist"
-app = FastAPI(title="Evernorth Health Services demo")
+app = FastAPI(
+    title="Evernorth Health Services demo",
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,
+)
 _hits: dict[str, deque] = defaultdict(deque)
 
 
@@ -32,48 +34,134 @@ def _env(name: str) -> str:
 
 def verify_user(access_token: str) -> dict | None:
     """Ask Supabase Auth who this token belongs to. Returns the user (with .id) or None."""
-    url, anon = _env("SUPABASE_URL").rstrip("/"), _env("SUPABASE_ANON_KEY")
-    if not url or not anon:
+    url, anon = _env("SUPABASE_URL").rstrip("/"), public_key()
+    if not url.startswith("https://") or not anon:
         return None
     try:
-        r = httpx.get(f"{url}/auth/v1/user", headers={"apikey": anon, "Authorization": f"Bearer {access_token}"}, timeout=8)
+        r = httpx.get(
+            f"{url}/auth/v1/user",
+            headers={"apikey": anon, "Authorization": f"Bearer {access_token}"},
+            timeout=8,
+        )
     except httpx.HTTPError:
         return None
     return r.json() if r.status_code == 200 else None
 
 
-def _rate_limit(key: str, limit: int = 20, per: int = 60) -> None:
+def _rate_limit(key: str, limit: int = 10, per: int = 60) -> None:
     q, now = _hits[key], time.time()
     while q and now - q[0] > per:
         q.popleft()
     if len(q) >= limit:
+        record("rate_limits")
         raise HTTPException(429, "Too many requests. Please wait a moment.")
     q.append(now)
 
 
 @app.get("/api/config")
 def config():
-    return {"supabaseUrl": _env("SUPABASE_URL"), "anonKey": _env("SUPABASE_ANON_KEY"), "demoHint": _env("DEMO_HINT") == "1"}
+    return {
+        "supabaseUrl": _env("SUPABASE_URL"),
+        "anonKey": public_key(),
+        "demoHint": _env("DEMO_HINT") == "1",
+    }
 
 
-@app.get("/api/token")
-def token(request: Request, authorization: str | None = Header(default=None)):
-    _rate_limit(request.client.host if request.client else "unknown")
-    identity, room, authed = f"visitor-{uuid.uuid4().hex[:10]}", f"visitor-{uuid.uuid4().hex[:8]}", False
-    if authorization:
-        if not authorization.lower().startswith("bearer "):
-            raise HTTPException(401, "Bad authorization header")
-        user = verify_user(authorization[7:].strip())
-        if not user or not user.get("id"):
-            raise HTTPException(401, "Your session has expired. Please sign in again.")
-        identity, room, authed = user["id"], f"member-{uuid.uuid4().hex[:10]}", True
-    jwt = (
-        api.AccessToken(_env("LIVEKIT_API_KEY"), _env("LIVEKIT_API_SECRET"))
-        .with_identity(identity)
-        .with_grants(api.VideoGrants(room_join=True, room=room))
-        .to_jwt()
+lock = Lock()
+
+
+def public_key():
+    key = _env("SUPABASE_ANON_KEY")
+    if key.startswith("sb_publishable_"):
+        return key
+    try:
+        if (
+            json.loads(base64.urlsafe_b64decode(key.split(".")[1] + "==="))["role"]
+            == "anon"
+        ):
+            return key
+    except (ValueError, IndexError, KeyError, TypeError):
+        pass
+    return ""
+
+
+@app.middleware("http")
+async def secure(request, call_next):
+    response = await call_next(request)
+    response.headers.update(
+        {
+            "X-Frame-Options": "DENY",
+            "X-Content-Type-Options": "nosniff",
+            "Referrer-Policy": "no-referrer",
+            "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://*.supabase.co; frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
+        }
     )
-    return {"url": _env("LIVEKIT_URL"), "token": jwt, "room": room, "authenticated": authed}
+    if request.url.scheme == "https":
+        response.headers["Strict-Transport-Security"] = "max-age=31536000"
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+def member(authorization):
+    token = (
+        authorization[7:].strip()
+        if authorization and authorization.lower().startswith("bearer ")
+        else ""
+    )
+    user = verify_user(token) if token else None
+    if not user or not user.get("id"):
+        record("auth_failures")
+        raise HTTPException(401, "Sign in required")
+    return user["id"], token
+
+
+@app.get("/api/metrics")
+def metrics(x_metrics_token: str | None = Header(None)):
+    expected = _env("METRICS_TOKEN")
+    if not expected or not secrets.compare_digest(
+        expected.encode(), (x_metrics_token or "").encode()
+    ):
+        raise HTTPException(403)
+    return snapshot()
+
+
+@app.get("/api/verify/summary")
+def summary(authorization: str | None = Header(None)):
+    member(authorization)
+    path = DIST.parents[1] / "reports/latest.json"
+    if not path.exists():
+        raise HTTPException(404, "No report yet")
+    return json.loads(path.read_text())
+
+
+@app.post("/api/chat")
+async def chat(request: Request, authorization: str | None = Header(None)):
+    from starlette.concurrency import run_in_threadpool
+
+    uid, token = await run_in_threadpool(member, authorization)
+    with lock:
+        _rate_limit(uid)
+    raw = bytearray()
+    async for chunk in request.stream():
+        if len(raw) + len(chunk) > 4096:
+            raise HTTPException(413)
+        raw.extend(chunk)
+    try:
+        body = json.loads(raw)
+    except (ValueError, RecursionError):
+        raise HTTPException(400, "Invalid JSON")
+    q = body.get("message") if isinstance(body, dict) else None
+    if not isinstance(q, str) or not q.strip() or len(q) > 500:
+        raise HTTPException(422, "Enter 1–500 characters")
+    start = time.monotonic()
+    try:
+        result = await run_in_threadpool(answer_question, q, token)
+        return {"answer": result["answer"]}
+    except httpx.HTTPError:
+        raise HTTPException(503, "Records unavailable")
+    finally:
+        record("chat", time.monotonic() - start)
 
 
 if (DIST / "assets").exists():
@@ -85,7 +173,10 @@ def index():
     page = DIST / "index.html"
     if page.exists():
         return FileResponse(page)
-    return HTMLResponse("<h1>Frontend not built</h1><p>Run: <code>cd frontend &amp;&amp; npm install &amp;&amp; npm run build</code></p>", status_code=503)
+    return HTMLResponse(
+        "<h1>Frontend not built</h1><p>Run: <code>cd frontend &amp;&amp; npm install &amp;&amp; npm run build</code></p>",
+        status_code=503,
+    )
 
 
 @app.get("/{name}")

@@ -28,7 +28,7 @@ def main():
     ap.add_argument("--once", action="store_true")
     ap.add_argument("--rounds", type=int, default=int(os.environ.get("FL_ROUNDS", 10)))
     ap.add_argument("--interval", type=float, default=float(os.environ.get("FL_INTERVAL_MINUTES", 60)))
-    ap.add_argument("--dp-sigma", type=float, default=float(os.environ.get("FL_DP_SIGMA", 0)))
+    ap.add_argument("--dp-sigma", type=float, default=float(os.environ.get("FL_DP_SIGMA", 3)))
     a = ap.parse_args()
     signal.signal(signal.SIGINT, _bye); signal.signal(signal.SIGTERM, _bye)
     rest = Rest()

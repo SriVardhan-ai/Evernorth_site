@@ -59,7 +59,7 @@ export default function Services() {
               <h3>{tab.title}</h3>
               <p>{tab.body}</p>
               <ul className="ticks">{tab.points.map((p) => <li key={p}>{p}</li>)}</ul>
-              <button className="btn btn-teal" onClick={() => ask(tab.ask)}>Ask the assistant</button>
+              <button className="btn btn-teal" onClick={() => ask(tab.id === "benefits" ? "Show my recent claims" : "Show my policy")}>{tab.id === "benefits" ? "Check my claims" : "Check my policy"}</button>
             </motion.div>
           </AnimatePresence>
         </div>

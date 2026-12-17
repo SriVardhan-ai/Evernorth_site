@@ -1,4 +1,3 @@
-/** The voice orb: breathes when idle, glows teal when listening, spins up when thinking, turns warm when speaking. */
 export default function Orb({ state = "idle", level = 0, size = 160 }) {
   const scale = 1 + Math.min(level, 1) * 0.35;
   return (
@@ -12,8 +11,7 @@ export default function Orb({ state = "idle", level = 0, size = 160 }) {
 
 export function orbStateOf(a) {
   if (a.status !== "connected") return "idle";
-  if (a.userSpeaking && a.voiceOn) return "listening";
   if (a.agentState === "speaking") return "speaking";
   if (a.agentState === "thinking" || a.awaiting) return "thinking";
-  return a.voiceOn ? "listening" : "idle";
+  return "idle";
 }
