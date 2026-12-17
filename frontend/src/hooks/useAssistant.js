@@ -1,3 +1,4 @@
+import { labRows, simplify } from "../lib/labChat.js";
 import { PLANS, inr } from "../data/plans.js";
 import { useRef, useState } from "react";
 
@@ -19,6 +20,10 @@ export function useAssistant(getAccessToken) {
     update(prev => [...prev, { who: "user", text: message }]);
     let text = "Chat unavailable. Please try again.";
     try {
+      if (/simple english|plain english|simplify|simpler words/i.test(message)) {
+        const rows = messages.filter(m => m.who === "agent").reverse().map(m => labRows(m.text)).find(r => r.length);
+        if (rows?.length) { text = simplify(rows); return; }
+      }
       const plans = PLANS.filter(p => message.includes(p.name));
       if (plans.length && /^(Compare |Tell me about Evernorth |I.m looking for cover)/i.test(message)) {
         text = plans.map(p => p.name + " · " + inr(p.cover) + " cover · " + inr(p.premium) + " per year. " + p.features.join(". ")).join("\n");

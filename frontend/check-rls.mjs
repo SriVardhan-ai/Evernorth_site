@@ -2,7 +2,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
 
 const db = new PGlite();
-for (const file of ["tests/local_shim.sql", "supabase/migrations/0001_init.sql", "supabase/migrations/0002_rls_fixes.sql"]) {
+for (const file of ["tests/local_shim.sql", "supabase/migrations/0001_init.sql", "supabase/migrations/0002_rls_fixes.sql", "supabase/migrations/0003_backend_metrics.sql"]) {
   await db.exec(readFileSync(new URL("../"+file, import.meta.url),"utf8"));
 }
 await db.exec("insert into sites values ('s','Synthetic','Test')");
@@ -36,6 +36,17 @@ for (const table of ["patients","vitals","lab_reports","lab_results","claims","r
   await db.exec("reset role; set role anon; set request.jwt.claim.sub = ''");
   try { leaks += (await db.query("select * from "+table)).rows.length; }
   catch (e) { if (e.code !== "42501") throw e; }
+}
+for (const role of ["authenticated", "anon", "service_role"]) {
+  await db.exec("reset role; set role " + role);
+  for (const query of ["select metrics from fl_models", "select auc from fl_rounds"]) {
+    try {
+      await db.query(query);
+      if (role !== "service_role") throw Error("Member can read backend metrics");
+    } catch (err) {
+      if (role === "service_role" || err.code !== "42501") throw err;
+    }
+  }
 }
 console.log(leaks);
 await db.close();

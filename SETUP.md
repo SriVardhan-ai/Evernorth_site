@@ -12,7 +12,7 @@ cp -n .env.example .env
 
 ## Connect a synthetic Supabase project
 
-Apply the SQL files in supabase/migrations in numeric order. On a project with 0001 already applied, run only 0002. Set the Auth redirect URL to http://localhost:8000. Keep email confirmation enabled. Set SUPABASE_URL to the HTTPS project URL and SUPABASE_ANON_KEY to its publishable or legacy anon key. Set METRICS_TOKEN to a separate random secret. An empty token disables metrics access.
+Apply the SQL files in supabase/migrations in numeric order. Apply only outstanding migrations. Migration 0003 restricts training results to the backend. Set the Auth redirect URL to http://localhost:8000. Keep email confirmation enabled. Set SUPABASE_URL to the HTTPS project URL and SUPABASE_ANON_KEY to its publishable or legacy anon key. Set METRICS_TOKEN to a separate random secret. An empty token disables metrics access.
 
 Use a separate environment for seeding and training. Only these processes need SUPABASE_SERVICE_ROLE_KEY. Use an empty demo database for the first seed. Never commit .env.
 

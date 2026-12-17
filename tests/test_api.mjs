@@ -18,7 +18,7 @@ check("5 claims incl. one rejected with a reason", d.claims.length === 5 && d.cl
 check("4 vitals tiles with series", d.vitals.length === 4 && d.vitals[0].series.length >= 2);
 check("risk present: level, score, history, factors", d.risk && ["Low", "Moderate", "High"].includes(d.risk.level) && d.risk.score > 0 && d.risk.history.length >= 3 && d.risk.factors.length >= 3);
 check("risk history only from the newest model", d.risk.history.length === 4);
-check("model card info from the federated model", d.risk.model?.sites === 5 && d.risk.model.auc > 0.6 && d.risk.model.rounds.length > 5 && d.risk.model.dp.enabled === false);
+check("no model metrics", !("model" in d.risk));
 check("next steps derived from results", d.nextSteps.length >= 3);
 check("profile mapped", d.profile.conditions.length >= 1 && d.profile.details.length === 6);
 console.log(`\n${d.patient.first}: ${d.risk.level} (${Math.round(d.risk.score * 100)}%), top factors: ${d.risk.factors.slice(0, 3).map((f) => f.name).join("; ")}`);

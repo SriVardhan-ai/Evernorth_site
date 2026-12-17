@@ -1,5 +1,3 @@
-import Verification from "./Verification.jsx";
-import { ShieldCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ChevronDown, FlaskConical, LayoutDashboard, LogOut, MessageSquare, Receipt, UserRound } from "lucide-react";
 import { useSite } from "../context.jsx";
@@ -17,7 +15,6 @@ const TABS = [
   ["claims", "Claims", Receipt, Claims],
   ["profile", "Health profile", UserRound, Profile],
   ["chat", "Chat", MessageSquare, ChatTab],
-  ["verification", "Verification", ShieldCheck, Verification],
 ];
 function UserMenu() {
   const { auth } = useSite();
@@ -68,7 +65,7 @@ export default function Portal({ tab }) {
           </a>
           <span className="portal-tag">Member portal</span>
           <div className="ptop-right">
-            <a className="back" href="#top"><ArrowLeft size={16} /> Back to site</a>
+            <a className="back" href="#top" aria-label="Back to site"><ArrowLeft size={16} /><span>Back to site</span></a>
             <ThemeToggle />
             <UserMenu />
           </div>
@@ -80,7 +77,7 @@ export default function Portal({ tab }) {
         <nav className="pnav" aria-label="Portal sections">
           {TABS.map(([id, label, Icon]) => (
             <a key={id} href={id === "overview" ? "#portal" : `#portal-${id}`} className={id === current[0] ? "on" : ""} aria-current={id === current[0] ? "page" : undefined}>
-              <Icon size={19} /> {label}
+              <Icon size={19} /><span>{label}</span>
             </a>
           ))}
         </nav>

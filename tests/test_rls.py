@@ -31,7 +31,7 @@ check("claims: 5 for the demo member", len(get("/claims?select=claim_no", tok).j
 
 r = get("/outcomes?select=*", tok); check("outcomes (training labels) are not readable by members", r.status_code in (401, 403) or r.json() == [], r.text[:100])
 r = get("/fl_models?select=weights", tok); check("model weights column is not readable by members", r.status_code in (401, 403), r.text[:100])
-r = get("/fl_models?select=version,metrics", tok); check("model description columns are readable", r.status_code == 200)
+r = get("/fl_models?select=version,metrics", tok); check("model metrics are backend only", r.status_code in (401, 403))
 r = get("/plans?select=id", localdb.ANON()); check("anonymous visitors can read the plan catalogue", r.status_code == 200 and len(r.json()) == 5)
 r = get("/patients?select=id", localdb.ANON()); check("anonymous visitors cannot read patients", r.status_code in (401, 403))
 

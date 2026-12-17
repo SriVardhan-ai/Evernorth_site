@@ -1,58 +1,13 @@
-import { useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import { Activity, AlertTriangle, ChevronDown, Network, ShieldCheck } from "lucide-react";
+import { motion } from "framer-motion";
+import { Activity, AlertTriangle, ShieldCheck } from "lucide-react";
 import { statusOf } from "../data/patient.js";
 import { RiskGauge, Sparkline, bandColor } from "./charts.jsx";
 import { inr } from "../data/plans.js";
 import { useSite } from "../context.jsx";
 import { usePortal } from "./PortalData.jsx";
 
-function Federated({ model, demo }) {
-  const [open, setOpen] = useState(false);
-  const nodes = [[30, 28], [30, 92], [110, 14], [190, 28], [190, 92]];
-  const dp = model?.dp;
-  return (
-    <section className="pcard">
-      <h3><Network size={18} /> How this score is made</h3>
-      <p className="muted">
-        The risk model is trained across several hospitals without gathering their records in one place. Each hospital trains on its
-        own data and shares only model updates.
-      </p>
-      <svg viewBox="0 0 220 120" className="fed" role="img" aria-label="Hospitals send model updates to a shared model">
-        {nodes.map(([x, y], i) => <line key={i} x1={x} y1={y} x2="110" y2="62" className="fed-line" />)}
-        {nodes.map(([x, y], i) => (
-          <g key={i}><circle cx={x} cy={y} r="11" className="fed-node" /><path d={`M${x - 4} ${y} h8 M${x} ${y - 4} v8`} className="fed-plus" /></g>
-        ))}
-        <circle cx="110" cy="62" r="17" className="fed-hub" />
-        <text x="110" y="66" textAnchor="middle" className="fed-t">model</text>
-      </svg>
-      {model?.rounds?.length > 2 && (
-        <div className="fed-chart">
-          <p className="muted">Accuracy (AUC) over {model.rounds.length} training rounds</p>
-          <Sparkline values={model.rounds.map((r) => r.auc)} width={240} height={50} />
-        </div>
-      )}
-      <button className="link-btn row-btn" aria-expanded={open} onClick={() => setOpen(!open)}>
-        Model details <ChevronDown size={16} style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform .2s" }} />
-      </button>
-      <AnimatePresence initial={false}>
-        {open && model && (
-          <motion.dl className="kv" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }}>
-            <div><dt>Model</dt><dd>{model.name}</dd></div>
-            <div><dt>Training</dt><dd>{model.round} rounds, {model.sites} hospitals</dd></div>
-            <div><dt>Accuracy (AUC)</dt><dd>{Number(model.auc).toFixed(2)}</dd></div>
-            <div><dt>Privacy noise</dt><dd>{dp?.enabled ? `On (epsilon about ${dp.epsilon})` : "Off"}</dd></div>
-            <div><dt>Last updated</dt><dd>{model.updated}</dd></div>
-          </motion.dl>
-        )}
-      </AnimatePresence>
-      <p className="fine">{demo ? "Demo values. Connect the database to see the live model." : "Trained on synthetic data. A real deployment would use each hospital's own records."}</p>
-    </section>
-  );
-}
-
 export default function Overview() {
-  const { ask, auth } = useSite();
+  const { ask } = useSite();
   const { patient, risk, vitals, nextSteps, labs, claims } = usePortal();
   const latest = labs[0];
   const flagged = latest ? latest.tests.filter((t) => statusOf(t) !== "normal") : [];
@@ -101,7 +56,7 @@ export default function Overview() {
           ) : (
             <>
               <h2>Cardiometabolic risk</h2>
-              <p className="muted">Your estimate isn't ready yet. It appears after the next federated training run scores your record.</p>
+              <p className="muted">Your estimate isn't ready yet.</p>
             </>
           )}
         </section>
@@ -159,14 +114,11 @@ export default function Overview() {
         </section>
       </div>
 
-      <div className="ov-grid two">
         <section className="pcard">
           <h3><AlertTriangle size={18} /> Suggested next steps</h3>
           <ul className="ticks">{nextSteps.map((s) => <li key={s}>{s}</li>)}</ul>
           <p className="fine">General suggestions based on your results, not medical advice. Check with your doctor.</p>
         </section>
-        <Federated model={risk?.model} demo={auth.demo} />
-      </div>
     </div>
   );
 }

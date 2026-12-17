@@ -107,15 +107,12 @@ def lab_summary(rest: Rest, pid: str, test: str = "") -> str:
 
 
 def risk_summary(rest: Rest, pid: str) -> str:
-    cur = rest.select("fl_models", "version", order="version.desc", limit=1)
-    if not cur:
-        return "No risk estimate has been calculated for this member yet."
-    rows = rest.select("risk_scores", "as_of,score,level,factors,model_version", {"patient_id": f"eq.{pid}", "model_version": f"eq.{cur[0]['version']}"},
-                       order="as_of.desc", limit=4)
+    rows = rest.select("risk_scores", "as_of,score,level,factors,model_version",
+                       {"patient_id": f"eq.{pid}"}, order="model_version.desc,as_of.desc", limit=4)
     if not rows:
         return "No risk estimate has been calculated for this member yet."
     latest = rows[0]
-    model = rest.select("fl_models", "version,round,n_sites,metrics", {"version": f"eq.{latest['model_version']}"})
+    rows = [r for r in rows if r["model_version"] == latest["model_version"]]
     hist = "; ".join(f"{round(float(r['score']) * 100)}% on {d(r['as_of'])}" for r in rows[1:])
     factors = ", ".join(f"{f['name']} ({'raises' if f['v'] > 0 else 'lowers'} the estimate)" for f in latest["factors"][:5])
     txt = (f"Estimated chance of a heart or diabetes-related health event in the next 12 months: {round(float(latest['score']) * 100)}% "
@@ -124,10 +121,7 @@ def risk_summary(rest: Rest, pid: str) -> str:
         txt += f" Earlier estimates: {hist}."
     if factors:
         txt += f" Main factors: {factors}."
-    if model:
-        txt += (f" The estimate comes from a model trained across {model[0]['n_sites']} hospitals using federated learning, "
-                "so no hospital shares its patient records. It is a planning estimate, not a diagnosis.")
-    return txt
+    return txt + " This estimate is not a diagnosis."
 
 
 def health_profile(rest: Rest, pid: str) -> str:

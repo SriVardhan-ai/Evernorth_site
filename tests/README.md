@@ -6,10 +6,9 @@ From the checkout root, follow [setup](../SETUP.md) and run
 python -m unittest discover -s tests -p test_server.py
 node frontend/check-rls.mjs
 python -m verify.runner --suite all
-(cd frontend && node check-view.cjs)
 ```
 
-The isolated RLS test applies both migrations with the local Supabase shim in an in-memory database. The view test uses a mock session to render the saved report. These tests require no hosted credentials.
+The isolated RLS test applies both migrations with the local Supabase shim in an in-memory database. The route tests check that member tokens cannot access backend reports or metrics. These tests require no hosted credentials.
 
 ## Optional PostgREST integration tests
 

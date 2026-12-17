@@ -25,7 +25,7 @@ class Routes(unittest.TestCase):
                     self.c.get(
                         "/api/verify/summary", headers={"Authorization": token}
                     ).status_code,
-                    401,
+                    403,
                 )
 
     def test_public_config(self):
@@ -57,10 +57,20 @@ class Routes(unittest.TestCase):
                 {"answer": "ok"},
             )
             answer.assert_called_once_with("my labs", "fixture")
+            for route in ("/api/metrics", "/api/verify/summary"):
+                self.assertEqual(self.c.get(route, headers=headers).status_code, 403)
+                with patch.dict(os.environ, METRICS_TOKEN=""):
+                    self.assertEqual(
+                        self.c.get(route, headers={"X-Metrics-Token": "x"}).status_code,
+                        403,
+                    )
             if (server.DIST.parents[1] / "reports/latest.json").exists():
-                self.assertIn(
-                    "results", self.c.get("/api/verify/summary", headers=headers).json()
-                )
+                with patch.dict(os.environ, METRICS_TOKEN="private-test"):
+                    response = self.c.get(
+                        "/api/verify/summary",
+                        headers={"X-Metrics-Token": "private-test"},
+                    )
+                    self.assertIn("results", response.json())
 
 
 if __name__ == "__main__":

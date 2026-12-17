@@ -20,7 +20,6 @@ export const RISK = {
     { name: "BMI 27.8", v: 0.05 }, { name: "Family history", v: 0.04 }, { name: "Age 42", v: 0.03 },
     { name: "Non-smoker", v: -0.03 }, { name: "Regular daily steps", v: -0.05 },
   ],
-  model: { name: "Federated risk model v0.3", round: "Round 14 of 20", sites: 5, auc: 0.81, updated: "3 Nov 2026" },
 };
 
 export const VITALS = [
@@ -123,7 +122,7 @@ export function demoPortal() {
   return {
     source: "demo",
     patient: { ...PATIENT },
-    risk: { ...RISK, level: "Moderate", scaleMax: 0.6, model: { ...RISK.model, sites: RISK.model.sites, updated: RISK.model.updated, dp: { enabled: false }, rounds: Array.from({ length: 14 }, (_, i) => ({ round: i + 1, auc: 0.68 + 0.13 * (1 - Math.exp(-(i + 1) / 4)) })) } },
+    risk: { ...RISK, level: "Moderate", scaleMax: 0.6 },
     vitals: VITALS, nextSteps: NEXT_STEPS, labs: LABS, claims: CLAIMS, profile: PROFILE,
   };
 }

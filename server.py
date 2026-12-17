@@ -116,19 +116,23 @@ def member(authorization):
     return user["id"], token
 
 
-@app.get("/api/metrics")
-def metrics(x_metrics_token: str | None = Header(None)):
+def require_backend_token(x_metrics_token: str | None):
     expected = _env("METRICS_TOKEN")
     if not expected or not secrets.compare_digest(
         expected.encode(), (x_metrics_token or "").encode()
     ):
         raise HTTPException(403)
+
+
+@app.get("/api/metrics")
+def metrics(x_metrics_token: str | None = Header(None)):
+    require_backend_token(x_metrics_token)
     return snapshot()
 
 
 @app.get("/api/verify/summary")
-def summary(authorization: str | None = Header(None)):
-    member(authorization)
+def summary(x_metrics_token: str | None = Header(None)):
+    require_backend_token(x_metrics_token)
     path = DIST.parents[1] / "reports/latest.json"
     if not path.exists():
         raise HTTPException(404, "No report yet")

@@ -41,14 +41,12 @@ export function buildNextSteps(labs, vitals, medications) {
 }
 
 export async function loadPortal(sb) {
-  const [pat, vit, reps, claims, risks, models, rounds] = await Promise.all([
+  const [pat, vit, reps, claims, risks] = await Promise.all([
     ok(sb.from("patients").select("*, plans(name,sum_insured,premium,features)").limit(1)),
     ok(sb.from("vitals").select("*").order("measured_on", { ascending: false }).limit(8)),
     ok(sb.from("lab_reports").select("id,report_on,lab,ordered_by,title,summary,lab_results(test_key,name,unit,value,ref_low,ref_high,ref_text)").order("report_on", { ascending: false }).limit(6)),
     ok(sb.from("claims").select("*").order("filed_on", { ascending: false })),
     ok(sb.from("risk_scores").select("as_of,score,level,factors,model_version").order("as_of", { ascending: false }).limit(10)),
-    ok(sb.from("fl_models").select("version,name,round,n_sites,metrics,dp,created_at").order("version", { ascending: false }).limit(1)),
-    ok(sb.from("fl_rounds").select("round,auc,model_version").order("round", { ascending: false }).limit(40)),
   ]);
   const p = pat[0];
   if (!p) return { patient: null };
@@ -61,13 +59,11 @@ export async function loadPortal(sb) {
   const vitals = buildVitals(vit);
   const newest = risks.length ? Math.max(...risks.map((r) => r.model_version)) : null;
   const rs = risks.filter((r) => r.model_version === newest);
-  const m = models[0];
   const risk = rs.length ? {
     label: "Cardiometabolic risk", score: Number(rs[0].score), level: rs[0].level, scaleMax: 0.6,
     bands: [[0, 0.15, "Low"], [0.15, 0.45, "Moderate"], [0.45, 1, "High"]],
     history: [...rs].reverse().map((r) => ({ date: fmtMonth(r.as_of), score: Number(r.score) })),
     factors: rs[0].factors || [],
-    model: m ? { name: m.name, round: m.round, sites: m.n_sites, auc: m.metrics?.auc, localOnly: m.metrics?.local_only_auc, updated: fmtDate(m.created_at), dp: m.dp, rounds: [...rounds].reverse().map((r) => ({ round: r.round, auc: Number(r.auc) })) } : null,
   } : null;
   const profile = {
     details: [["Date of birth", fmtDate(p.dob)], ["Sex", p.sex], ["Height", p.height_cm ? `${p.height_cm} cm` : "Not recorded"], ["Blood group", p.blood_group || "Not recorded"],
