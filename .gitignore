@@ -5,3 +5,10 @@ node_modules/
 __pycache__/
 *.pyc
 .DS_Store
+/training/data/
+/training/adapters/*
+!/training/adapters/adapters.safetensors
+!/training/adapters/adapter_config.json
+/training/first/*
+!/training/first/adapters.safetensors
+/training/refinement/

@@ -25,7 +25,7 @@ The optional background worker runs with `python -m federated.worker`. Its defau
 
 ## Run and verify
 
-Start Ollama on loopback and run the commands below. The two downloads total about 3 GB. Only the selected model is needed for ordinary chat. Verification also needs network access to the dependency advisory services.
+For the trained assistant, see [local training](training/README.md). For the baseline comparison, start Ollama on loopback and run the commands below. The two downloads total about 3 GB. Only the selected model is needed for ordinary chat. Verification also needs network access to the dependency advisory services.
 
 ```sh
 ollama pull qwen2.5:1.5b-instruct
@@ -35,4 +35,4 @@ python -m verify.runner --suite all
 uvicorn server:app --port 8000
 ```
 
-Open http://localhost:8000 and sign in with a seeded account. Use Chat to ask for a lab report, then open Verification and expand a row for evidence. A local preview without Supabase has no authenticated API access. The committed report can be viewed without rerunning the suites.
+Open http://localhost:8000 and sign in with a seeded account. Use Chat to ask for a lab report, then ask a follow-up. Operators can review evidence in reports/latest.json. A local preview without Supabase has no authenticated API access. The committed report can be viewed without rerunning the suites.

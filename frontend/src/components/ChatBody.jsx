@@ -10,7 +10,15 @@ const starters = [
   [ShieldCheck,"My policy","Show my policy"],
 ];
 
-function Reply({ text, explain }) {
+function Reply({ text, source, explain }) {
+  if (source) return <div className="chat-answer">
+    <div className="msg agent">{text}</div>
+    <details>
+      <summary>View source records</summary>
+      <Reply text={source} />
+    </details>
+    {explain && <button className="explain" onClick={explain}>Explain in plain English <ArrowUpRight size={15}/></button>}
+  </div>;
   const rows = labRows(text);
   if (!rows.length) return <div className="msg agent">{text}</div>;
   return <article className="lab-reply">
@@ -69,7 +77,7 @@ export default function ChatBody({ onEnd, fill, portal }) {
           <button key={q} onClick={() => send(q)}><Icon size={19}/>{label}<ArrowUpRight size={16}/></button>)}</div>
       </div>}
       {a.messages.map((m,i) => m.who === "user" ? <div key={i} className="msg you">{m.text}</div> :
-        <Reply key={i} text={m.text} explain={i===a.messages.length-1 ? () => send("Explain in plain English") : null}/>)}
+        <Reply key={i} text={m.text} source={m.source} explain={i===a.messages.length-1 ? () => send("Explain in plain English") : null}/>)}
       {a.awaiting && <div className="msg agent typing" role="status" aria-label="Checking your records"><i/><i/><i/></div>}
     </div>
     <form className="p-form" onSubmit={e => { e.preventDefault(); send(text); }}>

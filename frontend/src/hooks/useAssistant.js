@@ -1,14 +1,14 @@
-import { labRows, simplify } from "../lib/labChat.js";
-import { PLANS, inr } from "../data/plans.js";
 import { useRef, useState } from "react";
 
 export function useAssistant(getAccessToken) {
   const [messages, update] = useState([]);
   const [awaiting, wait] = useState(false);
   const request = useRef(null);
+  const context = useRef(null);
   const disconnect = () => {
     request.current?.abort();
     request.current = null;
+    context.current = null;
     update([]);
     wait(false);
   };
@@ -18,32 +18,26 @@ export function useAssistant(getAccessToken) {
     request.current = controller;
     wait(true);
     update(prev => [...prev, { who: "user", text: message }]);
+    let source;
     let text = "Chat unavailable. Please try again.";
     try {
-      if (/simple english|plain english|simplify|simpler words/i.test(message)) {
-        const rows = messages.filter(m => m.who === "agent").reverse().map(m => labRows(m.text)).find(r => r.length);
-        if (rows?.length) { text = simplify(rows); return; }
-      }
-      const plans = PLANS.filter(p => message.includes(p.name));
-      if (plans.length && /^(Compare |Tell me about Evernorth |I.m looking for cover)/i.test(message)) {
-        text = plans.map(p => p.name + " · " + inr(p.cover) + " cover · " + inr(p.premium) + " per year. " + p.features.join(". ")).join("\n");
-        return;
-      }
       const token = await getAccessToken();
       if (!token) text = "Chat requires a member session.";
-      else {
+      else if (!controller.signal.aborted) {
         const response = await fetch("/api/chat", {
           method: "POST", signal: controller.signal,
           headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-          body: JSON.stringify({ message }),
+          body: JSON.stringify({ message, context: context.current }),
         });
         const data = await response.json();
+        if (!controller.signal.aborted && response.ok) context.current = data.context ?? null;
+        if (response.ok) source = data.source;
         text = response.ok ? data.answer : data.detail || text;
       }
-    } catch { /* use the connection error above */ }
+    } catch { /* keep the connection error above */ }
     finally {
       if (!controller.signal.aborted) {
-        update(prev => [...prev, { who: "agent", text }]);
+        update(prev => [...prev, { who: "agent", text, source }]);
         request.current = null;
         wait(false);
       }

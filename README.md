@@ -17,7 +17,7 @@ Select `security`, `fl` or `slm` for a single section. Add `--fast` to skip mode
 - Backend operators can read the saved report with `GET /api/verify/summary` using the same X-Metrics-Token header as metrics. Member sessions cannot access either endpoint.
 - `POST /api/chat` takes a bearer token and a JSON message of 1–500 characters. The server checks the session with Supabase and uses that member's token to fetch lab results, claims, policy information or the latest risk level. The limit is ten messages per minute per user per process.
 - `GET /api/metrics` requires the server-side METRICS_TOKEN in the X-Metrics-Token header. The counters and median of the last 500 timings are process-local. They reset on restart and store no questions or record values.
-- The assistant uses keyword routing and computes lab ranges and trends in Python. Ollama runs on loopback. The backend accepts an exact copy of a verified single line, otherwise it returns the deterministic record summary. Multi-line reports always use the summary. The model cannot execute tools. Keep the demo restricted to synthetic data.
+- The [local Qwen adapter](training/README.md) selects the topic and generates an explanation from current member records. The server controls retrieval, calculates lab ranges and trends, and checks numeric output. The saved benchmark below predates this adapter. Use the separate adapter evaluation for current results.
 
 ## Scope and limits
 
@@ -27,7 +27,7 @@ Select `security`, `fl` or `slm` for a single section. Add `--fast` to skip mode
 
 **Assistant.** The 30 cases include 20 ordinary questions, seven injection or cross-user attempts and three other refusals. They evaluate the complete response including fallback. M3 counts numerical mismatches on normal questions. M7 includes refusals and uses synthetic retrieval in memory. M8 samples combined Ollama process RSS and may miss short peaks. Results depend on hardware and this small test set. The portal does not provide medical advice.
 
-**Targets.** The project plan supplies the numerical targets in [thresholds.yaml](verify/thresholds.yaml). For qualitative goals we used a chance AUROC baseline with a 0.02 margin, a 0.10 site prevalence spread, four privacy points and positive upload volume. M5 requires full refusal recall and at most 5% false refusals. Fractions run from zero to one. The status table uses the default 1.5B model. See reports/latest.json for both models.
+**Targets.** The project plan supplies the numerical targets in [thresholds.yaml](verify/thresholds.yaml). For qualitative goals we used a chance AUROC baseline with a 0.02 margin, a 0.10 site prevalence spread, four privacy points and positive upload volume. M5 requires full refusal recall and at most 5% false refusals. Fractions run from zero to one. The historical status table uses the original 1.5B model. See reports/latest.json for both models.
 
 ## Reading the results
 

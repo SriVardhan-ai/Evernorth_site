@@ -10,11 +10,3 @@ export function labRows(text = "") {
   }
   return rows;
 }
-
-export function simplify(rows) {
-  const labels = {"above range":"Above the listed range","below range":"Below the listed range","within range":"Inside the listed range","range incomplete":"No complete range listed"};
-  return ["Your report from " + rows[0].date, ...Object.entries(labels).flatMap(([key,label]) => {
-    const tests = rows.filter(r => r.status === key).map(r => r.name);
-    return tests.length ? [label + ": " + tests.join(", ") + "."] : [];
-  })].join("\n");
-}

@@ -14,6 +14,7 @@ from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 from assistant.chat import answer_question
+from assistant.context import remember, recall
 from assistant.metrics import record, snapshot
 
 load_dotenv()
@@ -158,10 +159,20 @@ async def chat(request: Request, authorization: str | None = Header(None)):
     q = body.get("message") if isinstance(body, dict) else None
     if not isinstance(q, str) or not q.strip() or len(q) > 500:
         raise HTTPException(422, "Enter 1–500 characters")
+    handle = body.get("context")
+    if handle is not None and (not isinstance(handle, str) or len(handle) > 64):
+        raise HTTPException(422, "Invalid context")
+    prior = recall(uid, handle) if handle else None
     start = time.monotonic()
     try:
-        result = await run_in_threadpool(answer_question, q, token)
-        return {"answer": result["answer"]}
+        options = {"prior": prior} if prior else {}
+        result = await run_in_threadpool(answer_question, q, token, **options)
+        response = {"answer": result["answer"]}
+        if result.get("source"):
+            response["source"] = result["source"]
+        if result.get("scope"):
+            response["context"] = remember(uid, result["scope"])
+        return response
     except httpx.HTTPError:
         raise HTTPException(503, "Records unavailable")
     finally:

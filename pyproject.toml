@@ -25,6 +25,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+local_slm = ["mlx-lm==0.32.2; sys_platform == 'darwin' and platform_machine == 'arm64'"]
 verify = ["bandit", "pip-audit"]
 legacy = [
     # LangChain & LLM

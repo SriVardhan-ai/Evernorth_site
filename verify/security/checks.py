@@ -6,7 +6,6 @@ import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
-import httpx
 from fastapi.testclient import TestClient
 
 import server
@@ -128,7 +127,12 @@ def run():
         with (
             patch.object(server, "verify_user", lambda token: dict(id=token)),
             patch.object(server, "_hits", server.defaultdict(server.deque)),
-            patch.object(httpx, "post", side_effect=httpx.ConnectError("offline")),
+            patch(
+                "assistant.chat.complete",
+                side_effect=lambda messages, limit, model: (
+                    ("plan", 1) if limit == 8 else ("PRIVATE_VALUE.", 1)
+                ),
+            ),
             patch.object(
                 server,
                 "answer_question",
