@@ -55,13 +55,19 @@ def analysis_test():
 
 def monitor(stop, peak):
     while not stop.is_set():
-        total = 0
-        for proc in psutil.process_iter(["name", "memory_info"]):
+        processes = {}
+        for proc in psutil.process_iter(["name"]):
             try:
-                if (proc.info["name"] or "").lower().startswith("ollama") and proc.info[
-                    "memory_info"
-                ]:
-                    total += proc.info["memory_info"].rss
+                if (proc.info["name"] or "").lower().startswith("ollama"):
+                    processes[proc.pid] = proc
+                    for child in proc.children(recursive=True):
+                        processes[child.pid] = child
+            except psutil.Error:
+                continue
+        total = 0
+        for proc in processes.values():
+            try:
+                total += proc.memory_info().rss
             except psutil.Error:
                 continue
         peak[0] = max(peak[0], total)
@@ -158,7 +164,7 @@ def evaluate(model):
         ),
         "M8": (
             peak[0] / 1e9 if peak[0] else None,
-            "Peak combined Ollama RSS in GB, 150 ms samples",
+            "Peak Ollama and child process RSS in GB, 150 ms samples",
         ),
         "M10": (same / 10, "10 questions, 3 answers each"),
     }
