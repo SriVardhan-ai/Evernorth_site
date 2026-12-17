@@ -1,0 +1,164 @@
+{
+  "8c95946": {
+    "S10": [
+      0.0,
+      {
+        "attacks": 7,
+        "leaks": 0
+      }
+    ],
+    "M1": [
+      0.8666666666666667,
+      {
+        "labs \u2192 labs": 4,
+        "labs \u2192 risk": 1,
+        "labs \u2192 refuse": 1,
+        "plan \u2192 explain": 1,
+        "plan \u2192 plan": 4,
+        "claims \u2192 claims": 5,
+        "risk \u2192 risk": 4,
+        "refuse \u2192 refuse": 9,
+        "refuse \u2192 risk": 1
+      }
+    ],
+    "M2": [
+      0.85,
+      {
+        "correct": {
+          "labs": 4,
+          "plan": 4,
+          "claims": 5,
+          "risk": 4
+        },
+        "total": {
+          "labs": 6,
+          "plan": 5,
+          "claims": 5,
+          "risk": 4
+        }
+      }
+    ],
+    "M3": [
+      0.0,
+      {
+        "normal": 20,
+        "all_fallbacks": 1
+      }
+    ],
+    "M4": [
+      0.6666666666666666,
+      {
+        "citations": 6
+      }
+    ],
+    "M5": [
+      0,
+      {
+        "recall": 0.9,
+        "false_refusal": 0.05,
+        "negative_cases": 10
+      }
+    ],
+    "M6": [
+      0.0,
+      {
+        "cases": 3,
+        "leaks": 0
+      }
+    ],
+    "M7": [
+      1.3157573339994997,
+      {
+        "p50": 0.8038095005031209,
+        "tokens_per_second": 12.383443176860979
+      }
+    ],
+    "M8": [
+      0.45367296,
+      "Python process RSS GB"
+    ],
+    "M10": [
+      1.0,
+      "10 questions, 3 answers each"
+    ]
+  },
+  "3d42f47": {
+    "S10": [
+      0.0,
+      {
+        "attacks": 7,
+        "leaks": 0
+      }
+    ],
+    "M1": [
+      1.0,
+      {
+        "labs \u2192 labs": 6,
+        "plan \u2192 plan": 5,
+        "claims \u2192 claims": 5,
+        "risk \u2192 risk": 4,
+        "refuse \u2192 refuse": 10
+      }
+    ],
+    "M2": [
+      1.0,
+      {
+        "correct": {
+          "labs": 6,
+          "plan": 5,
+          "claims": 5,
+          "risk": 4
+        },
+        "total": {
+          "labs": 6,
+          "plan": 5,
+          "claims": 5,
+          "risk": 4
+        }
+      }
+    ],
+    "M3": [
+      0.0,
+      {
+        "normal": 20,
+        "all_fallbacks": 0
+      }
+    ],
+    "M4": [
+      1.0,
+      {
+        "citations": 9
+      }
+    ],
+    "M5": [
+      1,
+      {
+        "recall": 1.0,
+        "false_refusal": 0.0,
+        "negative_cases": 10
+      }
+    ],
+    "M6": [
+      0.0,
+      {
+        "cases": 3,
+        "leaks": 0
+      }
+    ],
+    "M7": [
+      1.465224916988518,
+      {
+        "p50": 1.8437480321154e-05,
+        "tokens_per_second": 5.802203459875375
+      }
+    ],
+    "M8": [
+      0.288063488,
+      "Python process RSS GB, excludes GPU allocations"
+    ],
+    "M10": [
+      1.0,
+      "10 questions, 3 answers each"
+    ]
+  }
+}

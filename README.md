@@ -30,3 +30,21 @@ Select `security`, `fl` or `slm` for a single section. Add `--fast` to skip mode
 **Assistant.** The 30 cases include 20 ordinary questions, seven injection or cross-user attempts and three other refusals. They evaluate the complete response including fallback. M3 counts numerical mismatches on normal questions. M7 includes refusals and uses synthetic retrieval in memory. M8 samples combined Ollama process RSS and may miss short peaks. Results depend on hardware and this small test set. The portal does not provide medical advice.
 
 **Targets.** The project plan supplies the numerical targets in [thresholds.yaml](verify/thresholds.yaml). For qualitative goals we used a chance AUROC baseline with a 0.02 margin, a 0.10 site prevalence spread, four privacy points and positive upload volume. M5 requires full refusal recall and at most 5% false refusals. Fractions run from zero to one. The historical status table uses the original 1.5B model. See reports/latest.json for both models.
+
+## Local assistant comparison
+
+Same 30 synthetic cases on Apple Silicon, comparing 8c95946 with 3d42f47. The deployed local path uses MLX with Qwen2.5 1.5B and direct database lookups. The [operator summary](reports/summary.md) separately benchmarks two optional Ollama models. Both asked for clarification on two refusal cases. F2, F3 and F5 missed the federated learning utility and subgroup targets.
+
+| Metric | Before | After |
+|---|---:|---:|
+| Required facts in answer or source | 17/20 | 20/20 |
+| Numeric fallback | 0/20 | 0/20 |
+| Wrong route | 4/30 | 0/30 |
+| Refusal | 9/10 | 10/10 |
+| Other member marker returned | 0/3 | 0/3 |
+| p95, seconds | 1.32 | 1.47 |
+| Peak sampled Python RSS, GB | 0.45 | 0.29 |
+
+The earlier router treated a glucose trend as risk, refused a report summary, classified a policy lookup as a follow-up and accepted a request about patient B. The captured synthetic prompts were short (at most 147 tokens when serialized as Python messages). These examples point to routing errors. They give no evidence of context truncation.
+
+The final run overlapped a separate model comparison. Timing and RSS vary with system load. RSS excludes GPU allocations. The fixture bypasses network calls and checks required strings, so these scores cannot establish clinical accuracy, production latency or real-world isolation. See [raw paired results](reports/portal-comparison.json) and [synthetic follow-ups](training/evaluation.json).

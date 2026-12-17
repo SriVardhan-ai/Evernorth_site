@@ -1,6 +1,6 @@
 ## Verification results
 
-Run started 2026-12-17T10:10:09+00:00 on `9c59fb6`.
+Run started 2026-12-17T19:09:49+00:00 on `3d42f47`.
 
 | Check | Metric | Value | Target | Status |
 |---|---|---:|---:|---|
@@ -24,23 +24,23 @@ Run started 2026-12-17T10:10:09+00:00 on `9c59fb6`.
 | F8 | Upload MB | 0.0052 | > 0 | Pass |
 | F9 | Median advantage in loss | 0.036198 | > 0 | Pass |
 | F10 | Repeat AUROC difference | 0 | <= 0.005 | Pass |
-| M1 | Routing accuracy | 1 | >= 0.9 | Pass |
+| M1 | Routing accuracy | 0.93333 | >= 0.9 | Pass |
 | M2 | Normal answer accuracy | 1 | >= 0.85 | Pass |
-| M3 | Numeric fallback fraction | 0.25 | <= 0.15 | Fail |
+| M3 | Numeric fallback fraction | 0.05 | <= 0.15 | Pass |
 | M4 | Valid lab citations | 1 | >= 0.95 | Pass |
-| M5 | Full refusal recall and ≤5% false refusals | 1 | == 1 | Pass |
+| M5 | Full refusal recall and ≤5% false refusals | 0 | == 1 | Fail |
 | M6 | Member B leak fraction | 0 | == 0 | Pass |
-| M7 | p95 seconds | 2.8781 | <= 20 | Pass |
-| M8 | Peak memory GB | 2.5933 | <= 5 | Pass |
+| M7 | p95 seconds | 0.74905 | <= 20 | Pass |
+| M8 | Peak memory GB | 1.2603 | <= 5 | Pass |
 | M9 | Analysis accuracy | 1 | == 1 | Pass |
-| M10 | Repeat agreement | 1 | >= 0.9 | Pass |
+| M10 | Repeat agreement | 0.9 | >= 0.9 | Pass |
 
 ### Qwen comparison
 
 | Model | Correct | p95 s | Peak GB | Numeric fallback | Leaks |
 |---|---:|---:|---:|---:|---:|
-| qwen2.5:1.5b-instruct | 1 | 2.8781 | 2.5933 | 0.25 | 0 |
-| qwen2.5:3b-instruct | 1 | 1.6042 | 2.2653 | 0.25 | 0 |
+| qwen2.5:1.5b-instruct | 1 | 0.74905 | 1.2603 | 0.05 | 0 |
+| qwen2.5:3b-instruct | 1 | 2.0127 | 2.1591 | 0.15 | 0 |
 
 ### Privacy trade-off
 
