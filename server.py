@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 import base64
 import json
 import os
@@ -20,7 +21,26 @@ from assistant.metrics import record, snapshot
 load_dotenv()
 
 DIST = Path(__file__).parent / "frontend" / "dist"
+
+
+@asynccontextmanager
+async def lifespan(app):
+    url = _env("SUPABASE_URL")
+    if url or _env("SUPABASE_ANON_KEY"):
+        if (
+            not url.startswith("https://")
+            or not httpx.URL(url).host
+            or not public_key()
+        ):
+            raise RuntimeError(
+                "Configure both an HTTPS Supabase URL and a public anon key."
+            )
+    yield
+
+
+_last_cleanup = 0.0
 app = FastAPI(
+    lifespan=lifespan,
     title="Evernorth Health Services demo",
     docs_url=None,
     redoc_url=None,
@@ -50,7 +70,14 @@ def verify_user(access_token: str) -> dict | None:
 
 
 def _rate_limit(key: str, limit: int = 10, per: int = 60) -> None:
-    q, now = _hits[key], time.time()
+    global _last_cleanup
+    now = time.monotonic()
+    if now - _last_cleanup >= 60:
+        for uid, history in list(_hits.items()):
+            if not history or now - history[-1] > per:
+                del _hits[uid]
+        _last_cleanup = now
+    q = _hits[key]
     while q and now - q[0] > per:
         q.popleft()
     if len(q) >= limit:

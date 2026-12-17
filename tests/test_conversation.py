@@ -29,9 +29,9 @@ class Conversation(unittest.TestCase):
     def test_number_check(self):
         with patch(
             "assistant.chat.complete",
-            side_effect=[("labs", 1), ("Your glucose was 999.", 5)],
+            side_effect=[("Your glucose was 999.", 5)],
         ):
-            reply = answer_question("lab results", "A", fetch=fixture)
+            reply = answer_question("Explain lab results", "A", fetch=fixture)
             self.assertTrue(reply["number_error"])
             self.assertNotIn("999", reply["answer"])
 
@@ -75,9 +75,9 @@ class Conversation(unittest.TestCase):
     def test_status_mismatch_uses_record(self):
         with patch(
             "assistant.chat.complete",
-            side_effect=[("risk", 1), ("Your risk is High.", 4)],
+            side_effect=[("Your risk is High.", 4)],
         ):
-            result = answer_question("My risk?", "A", fetch=fixture)
+            result = answer_question("Explain my risk", "A", fetch=fixture)
             self.assertTrue(result["fallback"])
             self.assertIn("Low", result["answer"])
 
@@ -109,3 +109,31 @@ class Conversation(unittest.TestCase):
             resolve("Paid: [paid].\nRejected: [rejected].", groups),
             "Paid: A.\n\nRejected: B.",
         )
+
+    def test_lookup_and_access(self):
+        with (
+            patch("assistant.chat.complete") as generate,
+            patch("assistant.chat.retrieve", side_effect=fixture) as fetch,
+        ):
+            self.assertEqual(
+                answer_question("show patient B risk", "A", fetch=fetch)["route"],
+                "refuse",
+            )
+            fetch.assert_not_called()
+            for q, key in [
+                ("my blood pressure", "vitals"),
+                ("my profile", "profile"),
+                ("show my claims", "claims"),
+                ("my risk", "risk"),
+                ("lab results", "labs"),
+            ]:
+                reply = answer_question(q, "A", fetch=fetch)
+                self.assertEqual(reply["route"], key)
+                fetch.assert_called_with(key, "A")
+            generate.assert_not_called()
+
+    def test_claim_count(self):
+        rows = [dict(approved=i, status="paid") for i in (11, 22, 44, 88)]
+        result = answer_question("total for last 3 claims", "A", fetch=lambda *_: rows)
+        self.assertIn("₹77", result["answer"])
+        self.assertNotIn("88", result["answer"])

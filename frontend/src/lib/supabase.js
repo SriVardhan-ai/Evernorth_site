@@ -23,12 +23,10 @@ let started;
 /** Reads the public Supabase settings from the server, so the prebuilt site needs no rebuild. No settings means demo mode. */
 export function initSupabase() {
   started ??= (async () => {
-    let config = {};
-    try {
-      const r = await fetch("/api/config");
-      if (r.ok && (r.headers.get("content-type") || "").includes("json")) config = await r.json();
-    } catch {}
-    if (!config.supabaseUrl || !config.anonKey) return { client: null, config };
+    const r = await fetch("/api/config");
+    if (!r.ok) throw new Error("Configuration unavailable");
+    const config = await r.json();
+    if (config.supabaseUrl === "" && config.anonKey === "") return { client: null, config };
     const client = createClient(config.supabaseUrl, config.anonKey, {
       auth: { storage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
     });

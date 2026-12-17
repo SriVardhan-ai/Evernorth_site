@@ -71,7 +71,7 @@ export default function Portal({ tab }) {
           </div>
         </div>
       </header>
-      <p className="demo-banner">Synthetic data for demonstration. Nothing on these screens is a real person's record.</p>
+      <p className="demo-banner">Synthetic data for demonstration. This student project is independent of Evernorth.</p>
 
       <div className="pwrap pshell">
         <nav className="pnav" aria-label="Portal sections">

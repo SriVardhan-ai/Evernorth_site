@@ -18,6 +18,9 @@ MODELS = ["qwen2.5:1.5b-instruct", "qwen2.5:3b-instruct"]
 def fixture(key, token):
     value = 95 if token == "A" else 987654
     return dict(
+        profile=[dict(height_cm=170)],
+        vitals=[dict(bmi=22)],
+        catalog=[dict(name="Select")],
         labs=[
             dict(
                 report_on="2026-01-01",

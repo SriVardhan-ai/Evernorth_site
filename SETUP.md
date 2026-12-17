@@ -36,3 +36,5 @@ uvicorn server:app --port 8000
 ```
 
 Open http://localhost:8000 and sign in with a seeded account. Use Chat to ask for a lab report, then ask a follow-up. Operators can review evidence in reports/latest.json. A local preview without Supabase has no authenticated API access. The committed report can be viewed without rerunning the suites.
+
+Leave both the Supabase URL and public key blank for an offline demo. A partial configuration prevents startup. With MLX installed, run `python -m training.benchmark` for a synthetic portal benchmark. Open `reports/verification.html` locally for the backend checks.

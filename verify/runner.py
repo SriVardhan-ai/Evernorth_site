@@ -13,6 +13,10 @@ OPS = {"==": operator.eq, ">=": operator.ge, "<=": operator.le, ">": operator.gt
 SECTIONS = {"S": "security", "F": "fl", "M": "slm"}
 
 
+def fmt(v):
+    return "—" if v is None else f"{v:.5g}"
+
+
 def markdown(report):
     lines = [
         "## Verification results",
@@ -22,9 +26,6 @@ def markdown(report):
         "| Check | Metric | Value | Target | Status |",
         "|---|---|---:|---:|---|",
     ]
-
-    def fmt(v):
-        return "—" if v is None else f"{v:.5g}"
 
     for r in report["results"]:
         status = {True: "Pass", False: "Fail", None: "Not run"}[r["passed"]]
@@ -104,6 +105,22 @@ def run(suite="all", fast=False):
     temporary.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
     temporary.replace(folder / "latest.json")
     (folder / "summary.md").write_text(markdown(report))
+    from html import escape
+
+    page = [
+        '<!doctype html><html lang="en"><meta charset="utf-8"><title>Backend verification</title><style>body{max-width:60rem;margin:auto;padding:2rem;font:1rem/1.6 system-ui;color:#16334a}details{padding:.6rem;border-bottom:1px solid #ccd}pre{white-space:pre-wrap;overflow-wrap:anywhere}summary{cursor:pointer}</style><h1>Backend verification</h1>',
+        escape(report["generated_at"] + " · " + report["commit"]),
+    ]
+    for section in dict.fromkeys(row["section"] for row in report["results"]):
+        page.append(f"<h2>{escape(section.upper())}</h2>")
+        for row in report["results"]:
+            if row["section"] != section:
+                continue
+            state = {True: "Pass", False: "Fail", None: "Skipped"}[row["passed"]]
+            page.append(
+                f"<details><summary>{state} · {escape(row['name'])} · {fmt(row['value'])} (target {escape(row['op'])} {row['target']})</summary><pre>{escape(json.dumps(row['evidence'], indent=2))}</pre></details>"
+            )
+    (folder / "verification.html").write_text("\n".join(page) + "</html>")
     return report
 
 

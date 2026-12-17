@@ -12,11 +12,11 @@ const starters = [
 
 function Reply({ text, source, explain }) {
   if (source) return <div className="chat-answer">
-    <div className="msg agent">{text}</div>
-    <details>
+    <Reply text={text} />
+    {source !== text && <details>
       <summary>View source records</summary>
       <Reply text={source} />
-    </details>
+    </details>}
     {explain && <button className="explain" onClick={explain}>Explain in plain English <ArrowUpRight size={15}/></button>}
   </div>;
   const rows = labRows(text);
@@ -89,5 +89,6 @@ export default function ChatBody({ onEnd, fill, portal }) {
       }} aria-label="Message" maxLength={500} placeholder="Ask about your records…" value={text} onChange={e => setText(e.target.value)} />
       <button className="send" disabled={a.awaiting || !text.trim()} aria-label="Send"><ArrowUp size={21}/></button>
     </form>
+    {portal && <small className="p-note">For information only. Ask a clinician for medical advice.</small>}
   </div>;
 }

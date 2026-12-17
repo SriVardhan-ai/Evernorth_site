@@ -48,6 +48,7 @@ function Shell() {
 
   let page, plain = false;
   const p = auth.portal;
+  if (wants && auth.config.unavailable) return <main role="alert">Unable to connect to the member portal. <button onClick={() => location.reload()}>Retry</button></main>;
   if (auth.recovery || (wants && auth.ready && (!auth.signedIn || auth.holdLogin))) { page = <Login />; plain = true; }
   else if (wants && !auth.ready) { page = <Splash />; plain = true; }
   else if (wants && (p.status === "idle" || p.status === "loading")) { page = <Splash text="Loading your records…" />; plain = true; }

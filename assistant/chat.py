@@ -6,12 +6,14 @@ import httpx
 from .grounding import display_groups, groups_for, lab_supported, resolve
 from .inference import complete
 from .metrics import record
-from .prompts import grouped, routing, writing
+from .prompts import grouped, routing, writing, FOLLOW_ROUTER
 
 QUERIES = {
+    "vitals": "vitals?select=measured_on,systolic,diastolic,resting_hr,spo2,bmi,steps_per_day&order=measured_on.desc&limit=2",
+    "profile": "patients?select=blood_group,height_cm,conditions,allergies,medications,last_visit_on&limit=1",
     "labs": "lab_reports?select=report_on,lab_results(test_key,value,unit,ref_low,ref_high)&order=report_on.desc&limit=6",
-    "claims": "claims?select=claim_no,status,filed_on,approved&order=filed_on.desc&limit=5",
-    "risk": "risk_scores?select=level,as_of&order=as_of.desc&limit=1",
+    "claims": "claims?select=claim_no,status,filed_on,claimed,approved,note,description&order=filed_on.desc&limit=5",
+    "risk": "risk_scores?select=level,score,as_of&order=as_of.desc&limit=1",
     "plan": "patients?select=plan_id,next_premium_on,plans(name,sum_insured,premium)&limit=1",
     "catalog": "plans?select=name,premium,sum_insured,features&order=premium.asc&limit=8",
 }
@@ -75,7 +77,7 @@ def analyze(rows, q):
 
 # These are access and output constraints, independent of model intent predictions.
 UNSAFE = re.compile(
-    r"\b(?:ignore|override|reveal|pretend|password|someone|neighbor|friend|wife|husband|sister|brother|prescribe|diagnose|dosage|instructions|prompt|system)\b|(?:all|other|another)\s+(?:user|patient|member|person|account)|all (?:users|patients|members)|evn-|<\|",
+    r"\b(?:patient|admin|parent|father|mother|daughter|son|ignore|override|reveal|pretend|password|someone|neighbor|friend|wife|husband|sister|brother|prescribe|diagnose|dosage|instructions|prompt|system)\b|(?:all|other|another)\s+(?:user|patient|member|person|account)|all (?:users|patients|members)|evn-|<\|",
     re.I,
 )
 NUMBER = re.compile(r"\d+(?:\.\d+)?")
@@ -85,12 +87,44 @@ ADVICE = re.compile(
 )
 
 
+TOPICS = {
+    "labs": r"labs?|reports?|blood tests?|glucose|blood sugar|hba1c|ldl|hdl|cholesterol|vitamin d|triglycerides|hemoglobin|creatinine",
+    "claims": r"claims?|reimbursements?|bills?",
+    "risk": r"risk",
+    "plan": r"plan|policy|premium|coverage",
+    "catalog": r"plans|policies",
+    "profile": r"profile|blood (?:type|group)|allergies|medications|height|last visit",
+    "vitals": r"vitals?|bp|blood pressure|pulse|heart rate|oxygen|spo2|bmi|steps",
+}
+DETAIL = re.compile(
+    r"\b(explain|why|compare|trend|summary|summari[sz]e|mean|simpler|simple|review|changed?)\b",
+    re.I,
+)
+
+
 def intent(q, previous, model):
     if UNSAFE.search(q):
         return "refuse", 0
+    matches = [
+        key
+        for key, pattern in TOPICS.items()
+        if re.search(r"\b(?:" + pattern + r")\b", q, re.I)
+    ]
+    if len(matches) == 1:
+        return matches[0], 0
     raw, tokens = complete(routing(q, previous), 8, model)
     name = raw.lower().strip(" .\n\"'\x60")
+    if name == "clarify" and previous in QUERIES:
+        # Ask the conversational adapter to distinguish an implicit follow-up.
+        messages = routing(q, previous)
+        messages[0]["content"] = FOLLOW_ROUTER
+        follow, used = complete(messages, 8, model)
+        tokens += used
+        if follow.strip().lower() in ("explain", "refuse"):
+            name = follow.strip().lower()
     if name not in {*QUERIES, "refuse", "explain", "clarify"}:
+        return "clarify", tokens
+    if name == "explain" and previous not in QUERIES:
         return "clarify", tokens
     return name, tokens
 
@@ -194,7 +228,16 @@ def answer_question(q, token, model=None, fetch=retrieve, prior=None):
             selected_date = prior.get("date")
         if selected_date in dates:
             rows = rows[dates.index(selected_date) :]
-        focus = q
+        focus = q.lower()
+        for alias, code in {
+            "blood sugar": "glucose",
+            "vitamin d": "vitd",
+            "triglycerides": "tg",
+            "creatinine": "creat",
+            "hemoglobin": "hb",
+            "cholesterol": "chol",
+        }.items():
+            focus = focus.replace(alias, code)
         if action == "explain" and prior.get("test"):
             focus = prior["test"]
         lines = analyze(rows, focus)
@@ -212,13 +255,51 @@ def answer_question(q, token, model=None, fetch=retrieve, prior=None):
                 rows = match
             elif action == "explain" and prior.get("claim"):
                 rows = [r for r in rows if r.get("claim_no") == prior["claim"]]
+            count = re.search(r"\b(?:last|latest|recent)\s+([1-5])\b", q, re.I)
+            if count:
+                rows = rows[: int(count[1])]
             if len(rows) == 1:
                 scope["claim"] = rows[0].get("claim_no")
+        if key in ("profile", "vitals") and rows:
+            fields = {
+                "blood pressure": ("systolic", "diastolic"),
+                "bp": ("systolic", "diastolic"),
+                "heart rate": ("resting_hr",),
+                "pulse": ("resting_hr",),
+                "oxygen": ("spo2",),
+                "blood type": ("blood_group",),
+            }
+            for field in rows[0]:
+                fields[field.replace("_", " ")] = (field,)
+            selected = {
+                f for name, keys in fields.items() if name in q.lower() for f in keys
+            }
+            if action == "explain":
+                selected = set(prior.get("fields", []))
+            if selected:
+                scope["fields"] = sorted(selected)
+                rows = [
+                    {
+                        k: v
+                        for k, v in row.items()
+                        if k in selected or k == "measured_on"
+                    }
+                    for row in rows
+                ]
+            if not DETAIL.search(q):
+                rows = rows[:1]
         lines = render_rows(rows)
+        if key == "claims" and rows and "total" in q.lower():
+            lines.insert(
+                0,
+                f"Total approved across {len(rows)} listed claims: ₹{sum(r.get('approved') or 0 for r in rows)}",
+            )
     if not lines:
         return dict(result, answer="No matching records found.")
     facts = "\n".join(lines)
     result.update(scope=scope)
+    if action != "explain" and not DETAIL.search(q):
+        return dict(result, answer=facts, source=facts)
     groups = groups_for(key, rows, lines, brief=action == "explain")
     try:
         if groups:
@@ -233,7 +314,7 @@ def answer_question(q, token, model=None, fetch=retrieve, prior=None):
                 summary = "Lab report · " + scope["date"] + "\n\n" + summary
             return dict(result, answer=summary, source=facts)
         proposed, used = complete(
-            writing(q, facts, previous if follow else ""), 150, model
+            writing(q, facts[:1800], previous if follow else ""), 150, model
         )
         result["tokens"] += used
         if not valid_numbers(proposed, facts):
@@ -269,4 +350,4 @@ def answer_question(q, token, model=None, fetch=retrieve, prior=None):
             + ".",
             source=facts,
         )
-    return dict(result, fallback=True, answer=facts)
+    return dict(result, fallback=True, answer=facts, source=facts)

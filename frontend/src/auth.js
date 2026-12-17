@@ -47,7 +47,7 @@ export function useAuthState() {
         off = () => sub.data.subscription.unsubscribe();
       }
       setReady(true);
-    })();
+    })().catch(() => setConfig({ unavailable: true }));
     return () => off?.();
   }, []);
 

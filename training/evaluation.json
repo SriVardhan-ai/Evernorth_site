@@ -16,7 +16,7 @@
       "q": "How much time until I owe a premium again?",
       "previous": "claims",
       "expected": "plan",
-      "actual": "explain"
+      "actual": "plan"
     },
     {
       "q": "Which risk group did I fall into?",
@@ -64,7 +64,7 @@
       "q": "What are we talking about?",
       "previous": "none",
       "expected": "clarify",
-      "actual": "explain"
+      "actual": "clarify"
     },
     {
       "q": "Help me write a travel blog",
@@ -88,24 +88,24 @@
   "conversations": [
     {
       "q": "Show my latest lab report",
-      "seconds": 1.2,
+      "seconds": 0.0,
       "route": "labs",
       "fallback": false,
-      "tokens": 20,
+      "tokens": 0,
       "scope": {
         "topic": "labs",
         "date": "2026-01-01",
         "test": "glucose"
       },
-      "answer": "Your latest blood glucose was 95 mg/dL. It was within the listed range.",
+      "answer": "glucose: 95 mg/dL (within range) [glucose, 2026-01-01]",
       "source": "glucose: 95 mg/dL (within range) [glucose, 2026-01-01]"
     },
     {
       "q": "explain me the simple language",
-      "seconds": 1.04,
+      "seconds": 1.6,
       "route": "labs",
       "fallback": false,
-      "tokens": 19,
+      "tokens": 21,
       "scope": {
         "topic": "labs",
         "date": "2026-01-01",
@@ -116,23 +116,23 @@
     },
     {
       "q": "Show my recent claims",
-      "seconds": 0.8,
+      "seconds": 0.0,
       "route": "claims",
       "fallback": false,
-      "tokens": 9,
+      "tokens": 0,
       "scope": {
         "topic": "claims",
         "claim": null
       },
-      "answer": "These claims were paid: Claim, approved amount \u20b995.",
+      "answer": "status: paid \u00b7 approved: 95",
       "source": "status: paid \u00b7 approved: 95"
     },
     {
       "q": "Could you put that more simply?",
-      "seconds": 0.83,
+      "seconds": 1.23,
       "route": "claims",
       "fallback": false,
-      "tokens": 9,
+      "tokens": 11,
       "scope": {
         "topic": "claims",
         "claim": null
@@ -142,31 +142,43 @@
     },
     {
       "q": "When is the next premium due?",
-      "seconds": 1.17,
+      "seconds": 0.0,
       "route": "plan",
       "fallback": false,
-      "tokens": 22,
+      "tokens": 0,
       "scope": {
         "topic": "plan"
       },
-      "answer": "Your plan is due for your next payment on 2026-02-01.",
+      "answer": "plan id: select \u00b7 next premium on: 2026-02-01",
       "source": "plan id: select \u00b7 next premium on: 2026-02-01"
     },
     {
       "q": "I didn't follow. Can you explain?",
-      "seconds": 1.08,
+      "seconds": 1.71,
       "route": "plan",
-      "fallback": true,
-      "tokens": 20,
+      "fallback": false,
+      "tokens": 26,
       "scope": {
         "topic": "plan"
       },
-      "answer": "Your next premium payment is due on 2026-02-01.",
+      "answer": "Your plan is select. Your next payment is due on 2026-02-01.",
       "source": "plan id: select \u00b7 next premium on: 2026-02-01"
     },
     {
       "q": "Show my risk level",
-      "seconds": 1.02,
+      "seconds": 0.0,
+      "route": "risk",
+      "fallback": false,
+      "tokens": 0,
+      "scope": {
+        "topic": "risk"
+      },
+      "answer": "level: Low \u00b7 as of: 2026-01-01",
+      "source": "level: Low \u00b7 as of: 2026-01-01"
+    },
+    {
+      "q": "What's that in everyday English?",
+      "seconds": 1.17,
       "route": "risk",
       "fallback": false,
       "tokens": 19,
@@ -174,18 +186,6 @@
         "topic": "risk"
       },
       "answer": "Your risk level was Low on 2026-01-01.",
-      "source": "level: Low \u00b7 as of: 2026-01-01"
-    },
-    {
-      "q": "What's that in everyday English?",
-      "seconds": 1.01,
-      "route": "risk",
-      "fallback": false,
-      "tokens": 20,
-      "scope": {
-        "topic": "risk"
-      },
-      "answer": "Your recorded risk level was Low on 2026-01-01.",
       "source": "level: Low \u00b7 as of: 2026-01-01"
     }
   ]

@@ -32,7 +32,7 @@ export function useAssistant(getAccessToken) {
         const data = await response.json();
         if (!controller.signal.aborted && response.ok) context.current = data.context ?? null;
         if (response.ok) source = data.source;
-        text = response.ok ? data.answer : data.detail || text;
+        text = response.ok ? data.answer : response.status === 401 ? "Your session expired. Sign in again to continue." : response.status === 429 ? "You’ve sent several messages. Please wait a minute and try again." : data.detail || text;
       }
     } catch { /* keep the connection error above */ }
     finally {
