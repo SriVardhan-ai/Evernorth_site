@@ -1,4 +1,4 @@
-# Evernorth student member portal
+# Evernorth member portal
 
 Independent student project using synthetic data. No affiliation with Evernorth.
 
